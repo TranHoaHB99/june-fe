@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Table, Button, Space, message, Popconfirm, Card, Typography } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined, LogoutOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
-import { getContacts, deleteContact, clearCurrentUser } from '../utils/storage';
+import { apiRequest } from '../utils/api';
+import { getAuthToken, clearAuthData } from '../utils/storage';
 
 const { Title } = Typography;
 
@@ -11,30 +12,82 @@ const ListContact = () => {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
+  const handleAuthError = useCallback(() => {
+    clearAuthData();
+    message.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+    navigate('/login');
+  }, [navigate]);
+
+  const mapContacts = (items = []) =>
+    items.map((item) => ({
+      id: item.id,
+      firstName: item.first_name,
+      lastName: item.last_name,
+      phone: item.phone_number,
+      email: item.email,
+      city: item.city,
+    }));
+
+  const loadContacts = useCallback(async (showLoader = true) => {
+    const token = getAuthToken();
+    if (!token) {
+      handleAuthError();
+      return;
+    }
+
+    if (showLoader) {
+      setLoading(true);
+    }
+
+    try {
+      const response = await apiRequest('/api/contacts', { token });
+      setContacts(mapContacts(response?.data));
+    } catch (error) {
+      if (error.status === 401) {
+        handleAuthError();
+      } else {
+        message.error(error.message || 'Có lỗi xảy ra khi tải danh sách liên hệ');
+      }
+    } finally {
+      if (showLoader) {
+        setLoading(false);
+      }
+    }
+  }
+  , [handleAuthError]);
+
   useEffect(() => {
     loadContacts();
-  }, []);
+  }, [loadContacts]);
 
-  const loadContacts = () => {
-    const allContacts = getContacts();
-    setContacts(allContacts);
-  };
+  const handleDelete = async (id) => {
+    const token = getAuthToken();
+    if (!token) {
+      handleAuthError();
+      return;
+    }
 
-  const handleDelete = (id) => {
     setLoading(true);
     try {
-      deleteContact(id);
-      message.success('Xóa liên hệ thành công');
-      loadContacts();
+      const response = await apiRequest(`/api/contacts/${id}`, {
+        method: 'DELETE',
+        token,
+      });
+      message.success(response?.message || 'Xóa liên hệ thành công');
+      await loadContacts(false);
     } catch (error) {
-      message.error('Có lỗi xảy ra khi xóa liên hệ');
+      if (error.status === 401) {
+        handleAuthError();
+      } else {
+        message.error(error.message || 'Có lỗi xảy ra khi xóa liên hệ');
+      }
     } finally {
       setLoading(false);
     }
   };
 
   const handleLogout = () => {
-    clearCurrentUser();
+    clearAuthData();
     message.success('Đăng xuất thành công');
     navigate('/login');
   };

@@ -3,11 +3,8 @@ import { Form, Input, Button, message, Card, Typography, Space, DatePicker } fro
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
-import {
-  getContactById,
-  addContact,
-  updateContact,
-} from '../utils/storage';
+import { apiRequest } from '../utils/api';
+import { getAuthToken, clearAuthData } from '../utils/storage';
 import {
   validateEmail,
   validateName,
@@ -27,38 +24,104 @@ const AddEditContact = () => {
   const isEdit = !!id;
 
   useEffect(() => {
-    if (isEdit) {
-      const contact = getContactById(id);
-      if (contact) {
+    const fetchContact = async () => {
+      if (!isEdit) return;
+
+      const token = getAuthToken();
+      if (!token) {
+        message.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+        navigate('/login');
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const response = await apiRequest(`/api/contacts/${id}`, {
+          token,
+        });
+
+        const contact = response?.data;
+
+        if (!contact) {
+          throw new Error('Không tìm thấy liên hệ');
+        }
+
         form.setFieldsValue({
-          ...contact,
+          firstName: contact.first_name,
+          lastName: contact.last_name,
+          phone: contact.phone_number,
+          email: contact.email || '',
+          streetAddress: contact.street_address || '',
+          city: contact.city || '',
+          state: contact.state_province || '',
+          country: contact.country || '',
+          postcode: contact.postcode || '',
           dob: contact.dob ? dayjs(contact.dob) : null,
         });
-      } else {
-        message.error('Không tìm thấy liên hệ');
-        navigate('/contacts');
+      } catch (error) {
+        if (error.status === 401) {
+          clearAuthData();
+          message.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+          navigate('/login');
+        } else {
+          message.error(error.message || 'Không thể tải thông tin liên hệ.');
+          navigate('/contacts');
+        }
+      } finally {
+        setLoading(false);
       }
-    }
+    };
+
+    fetchContact();
   }, [id, isEdit, form, navigate]);
 
   const onFinish = async (values) => {
     setLoading(true);
     try {
+      const token = getAuthToken();
+      if (!token) {
+        message.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+        navigate('/login');
+        return;
+      }
+
       const contactData = {
-        ...values,
-        dob: values.dob ? values.dob.format('YYYY-MM-DD') : '',
+        first_name: values.firstName,
+        last_name: values.lastName,
+        phone_number: values.phone,
+        email: values.email || undefined,
+        street_address: values.streetAddress || undefined,
+        city: values.city || undefined,
+        state_province: values.state || undefined,
+        country: values.country || undefined,
+        postcode: values.postcode || undefined,
+        dob: values.dob ? values.dob.format('YYYY-MM-DD') : undefined,
       };
 
       if (isEdit) {
-        updateContact(id, contactData);
-        message.success('Cập nhật liên hệ thành công');
+        const response = await apiRequest(`/api/contacts/${id}`, {
+          method: 'PUT',
+          data: contactData,
+          token,
+        });
+        message.success(response?.message || 'Cập nhật liên hệ thành công');
       } else {
-        addContact(contactData);
-        message.success('Thêm liên hệ thành công');
+        const response = await apiRequest('/api/contacts', {
+          method: 'POST',
+          data: contactData,
+          token,
+        });
+        message.success(response?.message || 'Thêm liên hệ thành công');
       }
       navigate('/contacts');
     } catch (error) {
-      message.error('Có lỗi xảy ra. Vui lòng thử lại.');
+      if (error.status === 401) {
+        clearAuthData();
+        message.error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+        navigate('/login');
+      } else {
+        message.error(error.message || 'Có lỗi xảy ra. Vui lòng thử lại.');
+      }
     } finally {
       setLoading(false);
     }

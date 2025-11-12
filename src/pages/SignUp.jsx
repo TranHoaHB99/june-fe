@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Form, Input, Button, message, Card, Typography, Space } from 'antd';
 import { UserOutlined, LockOutlined, MailOutlined } from '@ant-design/icons';
 import { useNavigate, Link } from 'react-router-dom';
-import { saveUser, findUserByEmail } from '../utils/storage';
+import { apiRequest } from '../utils/api';
 import { validateEmail, validatePassword, validateName } from '../utils/validation';
 
 const { Title } = Typography;
@@ -15,26 +15,22 @@ const SignUp = () => {
   const onFinish = async (values) => {
     setLoading(true);
     try {
-      // Check if email already exists
-      const existingUser = findUserByEmail(values.email);
-      if (existingUser) {
-        message.error('Email này đã được đăng ký. Vui lòng sử dụng email khác.');
-        setLoading(false);
-        return;
-      }
-
-      // Save user
-      const user = {
-        firstName: values.firstName,
-        lastName: values.lastName,
+      const payload = {
+        first_name: values.firstName,
+        last_name: values.lastName,
         email: values.email,
-        password: values.password, // In production, hash the password
+        password: values.password,
       };
-      saveUser(user);
-      message.success('Đăng ký thành công! Vui lòng đăng nhập.');
+
+      const response = await apiRequest('/api/auth/signup', {
+        method: 'POST',
+        data: payload,
+      });
+
+      message.success(response?.message || 'Đăng ký thành công! Vui lòng đăng nhập.');
       navigate('/login');
     } catch (error) {
-      message.error('Có lỗi xảy ra. Vui lòng thử lại.');
+      message.error(error.message || 'Có lỗi xảy ra. Vui lòng thử lại.');
     } finally {
       setLoading(false);
     }

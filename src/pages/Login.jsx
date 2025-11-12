@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Form, Input, Button, message, Card, Typography, Space } from 'antd';
 import { MailOutlined, LockOutlined } from '@ant-design/icons';
 import { useNavigate, Link } from 'react-router-dom';
-import { findUserByEmail, setCurrentUser } from '../utils/storage';
+import { apiRequest } from '../utils/api';
+import { setAuthData } from '../utils/storage';
 import { validateEmail } from '../utils/validation';
 
 const { Title } = Typography;
@@ -22,27 +23,25 @@ const Login = () => {
         return;
       }
 
-      // Find user by email
-      const user = findUserByEmail(values.email);
-      if (!user) {
-        message.error('Email chưa được đăng ký. Vui lòng đăng ký trước.');
-        setLoading(false);
-        return;
+      const response = await apiRequest('/api/auth/login', {
+        method: 'POST',
+        data: {
+          email: values.email,
+          password: values.password,
+        },
+      });
+
+      const { user, token } = response?.data || {};
+
+      if (!token || !user) {
+        throw new Error('Dữ liệu đăng nhập không hợp lệ.');
       }
 
-      // Check password
-      if (user.password !== values.password) {
-        message.error('Mật khẩu không chính xác');
-        setLoading(false);
-        return;
-      }
-
-      // Set current user and navigate
-      setCurrentUser(user);
-      message.success('Đăng nhập thành công!');
+      setAuthData({ user, token });
+      message.success(response?.message || 'Đăng nhập thành công!');
       navigate('/contacts');
     } catch (error) {
-      message.error('Có lỗi xảy ra. Vui lòng thử lại.');
+      message.error(error.message || 'Có lỗi xảy ra. Vui lòng thử lại.');
     } finally {
       setLoading(false);
     }
