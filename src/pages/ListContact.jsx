@@ -133,14 +133,19 @@ const ListContact = () => {
           <Popconfirm
             title="Xóa liên hệ"
             description="Bạn có chắc chắn muốn xóa liên hệ này?"
-            onConfirm={() => handleDelete(record.id)}
+            onConfirm={(e) => {
+              e?.stopPropagation?.();
+              handleDelete(record.id);
+            }}
             okText="Xóa"
             cancelText="Hủy"
+            onPopupClick={e => e.stopPropagation()}
           >
             <Button
               type="primary"
               danger
               icon={<DeleteOutlined />}
+              onClick={e => e.stopPropagation()}
             >
               Xóa
             </Button>

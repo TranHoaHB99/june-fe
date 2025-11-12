@@ -3,6 +3,8 @@ const BASE_URL = 'https://june-be.onrender.com';
 const buildHeaders = (token, hasBody, customHeaders = {}) => {
   const headers = { ...customHeaders };
 
+  headers['Accept'] = 'application/json';
+
   if (hasBody) {
     headers['Content-Type'] = 'application/json';
   }
